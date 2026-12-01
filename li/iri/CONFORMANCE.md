@@ -113,7 +113,8 @@ whether this project meets its condition:
 `MET`, `DEFERRED` and `BLOCKED` are kept at zero rather than removed: an empty verdict is a
 statement about this implementation, while a missing row would read as a category that does not
 exist. The nine `DEFERRED` fields were each a record's `location`, deferred while `Location`
-modelled no user location; it now models the NR user location, and all nine are modelled. A field
+modelled no user location; it now models the NR user location, and all nine are modelled —
+modelled, not yet populated: *Open* lists the fields the AMF and SMF have still to fill. A field
 in `MET` or `BLOCKED` belongs in `asn1_drift_test.go`'s `knownConditionalDefects`, a separate list that
 `TestNoKnownConditionalDefects` requires to be empty, so adding one is a deliberate act rather
 than one more line among fields that are fine. The counts in both tables above are held to the
@@ -296,6 +297,37 @@ outside them is the receiver's matter, and an element that emits only defined va
 depend on it.
 
 ## Open
+
+### Modelled fields the AMF and SMF do not yet fill
+
+This package now models fields the network functions hold. The AMF and SMF that emit these
+records are the points of interception added by omec-project/amf#906 and omec-project/smf#734,
+which build against v1.10.3, before these fields existed, and populate none of them:
+
+| Field | Records | Held from |
+|---|---|---|
+| `location` (`locationInfo.userLocation.nRLocation`) | the seven AMF and five SMF records that define it | NGAP User Location Information at the AMF; the user location the AMF passes the SMF |
+| `slice` | `AMFRegistration`, `AMFStartOfInterceptionWithRegisteredUE` | the allowed, configured and rejected NSSAI of the REGISTRATION ACCEPT |
+| `requestedSlice` | `AMFUnsuccessfulProcedure`, `SMFUnsuccessfulProcedure` | the requested NSSAI, or the S-NSSAI of the refused session |
+| `fiveGMMCapability` | `AMFRegistration` | the REGISTRATION REQUEST's 5GMM capability IE |
+| `uplinkDataStatus`, `pDUSessionStatus` | `AMFUEServiceAccept` | the SERVICE REQUEST's IEs |
+| `switchOffIndicator`, `reRegRequiredIndicator` | `AMFDeregistration` | the DEREGISTRATION REQUEST's de-registration type |
+
+Each is a field whose condition the network function meets, so while it goes unfilled the
+record decodes cleanly and carries less than its payload table asks for. They are not listed in
+`asn1_drift_test.go`'s `knownConditionalDefects`: that list is held empty by
+`TestNoKnownConditionalDefects`, and what a network function populates is decided in its own
+repository, which this package's tests cannot see. They are listed here instead, and this entry
+is removed as each network function fills them.
+
+Until then the AMF's records disagree on whether they carry `location`. The AMF populates the
+minimal form (`locationInfo.currentLocation` only) in `AMFLocationUpdate` and
+`AMFIdentifierAssociation`, where the field is mandatory, and omits it from `AMFRegistration`,
+`AMFDeregistration`, `AMFUnsuccessfulProcedure`, `AMFIdentifierDeassociation` and
+`AMFStartOfInterceptionWithRegisteredUE`, where the tables make it conditional on availability;
+no SMF record carries one. The encoder no longer stands in the way — `userLocation` is
+modelled — so the inconsistency is resolved by the AMF and SMF filling it, and all the records
+should then agree.
 
 ### `UEPolicy`'s lower bound refuses the shortest `MANAGE UE POLICY COMMAND`s — declared against TS 33.128
 

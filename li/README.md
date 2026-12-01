@@ -1259,7 +1259,7 @@ lists the open gaps across all three in one place — start there.**
   leaves a visible gap rather than being renumbered over.
 - `iri/CONFORMANCE.md` — the TS 33.128 records, bounded to those these packages encode, with
   the M/C/O verdict for every field the published ASN.1 module defines and they do not
-  populate.
+  model, and the modelled fields the AMF and SMF do not yet fill.
 
 The X2/X3 and IRI dispositions are readings rather than checks, and each says which of its
 statements are: ETSI publishes nothing machine-readable for X2/X3 framing, and the M/C/O

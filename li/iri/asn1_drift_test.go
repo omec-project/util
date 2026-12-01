@@ -201,9 +201,12 @@ var declaredAbsent = map[string]map[string]string{
 // rather than another line in a list of things that are fine. The findings themselves are
 // written up in CONFORMANCE.md.
 var knownConditionalDefects = map[string]map[string]string{
-	// Empty: no field whose condition this project meets goes unreported. The list
-	// stays so the next such field has an established place to be recorded, and so
-	// adding one is a deliberate act that TestNoKnownConditionalDefects makes visible.
+	// Empty: no field this package cannot represent, or that a network function holds and this
+	// package does not model, goes unreported. Fields modelled here that the AMF and SMF do not
+	// yet fill are a question for those network functions, which these tests cannot see, and
+	// are listed in CONFORMANCE.md, "Modelled fields the AMF and SMF do not yet fill". The list
+	// stays so the next such field has an established place to be recorded, and so adding one
+	// is a deliberate act that TestNoKnownConditionalDefects makes visible.
 
 }
 
