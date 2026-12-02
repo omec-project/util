@@ -190,7 +190,8 @@ func TestAMandatoryLocationMayBeAUserLocationAlone(t *testing.T) {
 // a value. Like TAIList, an OPTIONAL NSSAI is written exactly when it is non-nil: nil is absent,
 // and an empty list goes out as an empty one rather than being dropped.
 //
-// The nil forms are the mandatory-only golden fixtures'.
+// The nil forms are the mandatory-only golden fixtures'. It also covers the SMF's requestedSlice
+// [4]: present and empty is written, nil is not.
 func TestAPresentEmptyNSSAIIsWritten(t *testing.T) {
 	der, err := EncodeXIRI(AMFRegistration{
 		RegistrationType: RegTypeInitial, RegistrationResult: RegResult3GPPAccess,
@@ -202,6 +203,44 @@ func TestAPresentEmptyNSSAIIsWritten(t *testing.T) {
 	// slice [3] { allowedNSSAI [1] {} }.
 	if !containsTLV(der, "a302a100", nil) {
 		t.Errorf("an empty allowed NSSAI is not written as [1] {} inside slice [3]: % x", der)
+	}
+	for _, c := range []struct {
+		name  string
+		slice Slice
+		want  string
+	}{
+		{"configured", Slice{ConfiguredNSSAI: NSSAI{}}, "a302a200"},
+		{"rejected", Slice{RejectedNSSAI: RejectedNSSAI{}}, "a302a300"},
+	} {
+		got, encErr := EncodeXIRI(AMFRegistration{
+			RegistrationType: RegTypeInitial, RegistrationResult: RegResult3GPPAccess,
+			SUPI: IMSI("262019876543210"), GUTI: testGUTI, Slice: c.slice,
+		})
+		if encErr != nil {
+			t.Fatal(encErr)
+		}
+		if !containsTLV(got, c.want, nil) {
+			t.Errorf("an empty %s NSSAI is not written as %s inside slice [3]: % x", c.name, c.want[4:], got)
+		}
+	}
+
+	// The SMF's requestedSlice [4]: present and empty is written, nil is not.
+	smf := SMFUnsuccessfulProcedure{
+		FailedProcedureType: SMFFailedPDUSessionEstablishment, FailureCause: 1,
+		Initiator: InitiatorNetwork,
+	}
+	absent, err := EncodeXIRI(smf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	smf.RequestedSlice = NSSAI{}
+	empty, err := EncodeXIRI(smf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// +2 holds while the record's length stays in DER's short form (under 128 octets).
+	if len(empty) != len(absent)+2 || !containsTLV(empty, "a400", nil) {
+		t.Errorf("an empty SMF requested slice is not written as [4] {}:\nabsent % x\nempty  % x", absent, empty)
 	}
 
 	// failedProcedureType [1], failureCause [2] { fiveGMMCause [1] 62 }, requestedSlice [3] {}.

@@ -457,7 +457,7 @@ var declaredAbsentNested = map[string]map[string]string{
 		"geoInfo":           "NOT HELD: a geographic area is a positioning result, and the AMF here receives no positioning result",
 		"rATType":           "DEFERRED: the AMF and SMF hold the RAT type and it is not modelled here; the records that report one carry it at their own rATType member",
 		"timeZone":          "DEFERRED: the AMF (AmfUe.TimeZone) and SMF (SMContext.UeTimeZone) hold the UE's time zone, and it is not modelled here; this change models the user location the payload tables ask a location to be encoded with",
-		"additionalCellIDs": "DEFERRED: not modelled; it carries the secondary cells of dual connectivity, which the AMF does not record per UE",
+		"additionalCellIDs": "NOT HELD: it carries the secondary cells of dual connectivity, which the AMF does not record per UE",
 	},
 	"UserLocation": {
 		"eUTRALocation": "DEFERRED: the AMF stores an E-UTRA user location for a UE served by an ng-eNB; only the NR form is modelled",

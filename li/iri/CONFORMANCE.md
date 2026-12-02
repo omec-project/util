@@ -202,6 +202,11 @@ signalling they take part in:
   age of the location and its timestamp are not modelled: the AMF fills its age-of-location field
   with NGAP's four-octet Time Stamp read as an integer, which is not an age, and the timestamp is
   a `GeneralizedTime`, which this encoder does not write. `currentLoc` stays modelled beside it.
+  Below the records, five members the AMF or SMF holds are not modelled, so a `Location` cannot
+  carry them: `rATType` and `timeZone` (in `LocationInfo`), `eUTRALocation` (a UE served by an
+  ng-eNB can be reported only through `currentLoc`, in the two records where `location` is
+  mandatory), `uELocationTimestamp` and `globalGNbID`. `asn1_drift_test.go` records each with
+  its reason.
 - **`slice`** (`AMFRegistration`, `AMFStartOfInterceptionWithRegisteredUE`) carries the allowed,
   configured and rejected NSSAI of the REGISTRATION ACCEPT, the rejected one with its cause
   value. **`requestedSlice`** (`AMFUnsuccessfulProcedure`, `SMFUnsuccessfulProcedure`) is an
@@ -211,7 +216,9 @@ signalling they take part in:
   the module's sizes: `SIZE(1..13)` and `SIZE(2..32)` twice.
 - **`switchOffIndicator`** and **`reRegRequiredIndicator`** (`AMFDeregistration`) are the two
   bits of a DEREGISTRATION REQUEST's de-registration type. Both are `OPTIONAL` and numbered from
-  one, so zero is absence: an implicit deregistration has no request to read them from.
+  one, so zero is absence: an implicit deregistration has no request to read them from. A
+  producer maps each bit: `switchOff(2)` is the bit set, but `reRegistrationRequired(1)` is the
+  bit set too, so adding one to the bit is right for the first and wrong for the second.
 
 **Enumerations and zero.** Every TS 33.128 `ENUMERATED` this package carries is numbered from
 one, and a neighbouring protocol's enumeration often from zero — NGAP numbers `handoverType` and
