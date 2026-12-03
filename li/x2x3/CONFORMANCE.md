@@ -225,40 +225,31 @@ Of these, this project emits exactly three: format 2 on X2, and formats 5 and 12
 | 9 | SIP message | Yes | No (Yes per TS 33.128) | Permitted on X2 **and X3**, never emitted. TS 33.128 V18.16.0 clause 7.13.6.2 has the CC-POI in an RCS Server send RCS content that is a SIP message over LI_X3 with payload format 9, as it has since V18.7.0 (2024-03), and clause 7.13.7 has the MDF3 mediate it as `RCSCCPDU.encapsulatedRCSPayload.sIP`. Its clause 5.3.1 makes TS 33.128 prevail in a conflict, so refusing it would refuse a conformant CC-POI's product. |
 | 10 | DHCP message | Yes | No | Permitted on X2, never emitted. |
 | 11 | RADIUS packet | Yes | No | Permitted on X2, never emitted. |
-| 12 | GTP-U message | No | Yes | **Emitted** on X3 — the encapsulated form. Confirmed against the reference implementation; see below. |
+| 12 | GTP-U message | No | Yes | **Emitted** on X3 — the GTP-U message from its header, without the outer IP and UDP headers, as clause 5.4.13 requires; see below. |
 | 13 | MSRP message | No | Yes | Permitted on X3, never emitted. |
 | 14 | 3GPP TS 33.108 EpsIRIContent | Yes | No | Permitted on X2, never emitted. |
 | 15 | MIME message | Yes | Yes | Permitted, never emitted. |
 | 16 | 3GPP unstructured PDU | No | Yes | Permitted on X3, never emitted. |
 | 17 | ETSI TS 102 232-1 PS-PDU.Payload | Yes | Yes | Permitted, never emitted. Added in V1.8.1. |
 
-### Value 12, settled against the reference implementation
+### Value 12: the GTP-U message, without IP or UDP
 
-Which reading of value 12 an MDF implements is not something the specification text settles
-on its own: "GTP-U message" could mean the encapsulated packet as it appears on N3, or an
-inner packet the POI has labelled by the tunnel it arrived on. SD-Core's UPF CC-POI emits the
-first — it copies downlink traffic after encapsulation, so what is delivered is the GTP-U
-datagram.
+Clause 5.4.13 settles what the payload is: "If this payload format is specified, the
+Payload field shall contain a GTP Message encoded as per clause 7 in 3GPP TS 29.281 [11],
+without any IP/UDP encapsulation." SD-Core's UPF CC-POI copies downlink traffic, and uplink
+traffic toward another UPF, after GTP-U encapsulation, so the copy it holds is the outer IP
+packet carrying the tunnel. It removes the outer IPv4 header and the UDP header and delivers
+the GTP-U header and what follows it, cut at the GTP-U length, which keeps the extension
+headers TS 33.128 clause 6.2.3.8 has the MDF3 read the QFI from. A copy that is not a whole
+GTP-U datagram on port 2152 is not delivered under value 12; the UPF reports it to the ADMF
+as `x3FramingLost`.
 
-**The reference implementation resolves it the same way.** Receiving from a UPF, its own
-inbound handler logs the PDU it has parsed:
-
-```
-X2X3InboundHandlerAdapter : Received message: PduObject[majorVersion=0, minorVersion=5,
-  pduType=X3_PDU, payloadFormat=GTP_U, payloadDirection=SENT_TO_TARGET, xid=…, correlationID=…,
-  conditionalAttributeFields=[…], payload=…]
-```
-
-So the peer decodes value 12 into its own `GTP_U` payload format, accepts the PDU, and
-retains it — with the payload this element sent, which is the encapsulated form. That is
-agreement on the reading, established by interoperation rather than by argument.
-
-**What it does not establish**, stated because the distinction is the whole point of this
-document: the simulator accepting a payload is not the same as a mediation function
-*validating* it. Nothing here shows that a strict MDF would reconstruct the session from the
-encapsulated form, only that the reference implementation reads the label as this element
-means it. The uplink copy is delivered as format 5 (decapsulated IPv4) and raises no such
-question.
+Earlier builds of the upf 1418 branch delivered the outer IP and UDP headers too. The reference implementation
+accepted those PDUs, decoding value 12 into its own `GTP_U` payload format and retaining
+them, which shows it reads the label as this element means it but not that it validates the
+payload: a strict MDF3 reading the payload as clause 5.4.13 defines it would take the IPv4
+version nibble for GTP flags. The uplink copy toward the data network is delivered as
+format 5 (decapsulated IPv4) and raises no such question.
 
 ## What this disposition does not cover
 

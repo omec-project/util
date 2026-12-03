@@ -951,7 +951,7 @@ Add a top-level `li` block in `upf.jsonc`:
 {
   // ... existing UPF configuration ...
   "li": {
-    "x3_sockaddr": "/tmp/li_x3",         // must match the datapath's LI_X3_SOCKET_PATH (see below)
+    "x3_sockaddr": "/tmp/li_x3",         // required; must match the datapath's LI_X3_SOCKET_PATH (see below)
     "cert": "/etc/li/certs/tls.crt",     // X0-pre-provisioned LI certificate
     "key": "/etc/li/certs/tls.key",      //   its private key
     "ca_cert": "/etc/li/certs/ca.crt",   //   the LI CA trust anchor
@@ -970,8 +970,8 @@ under which warrant, and where to deliver the content — so `x1_listen` and `tf
 are as essential as the credentials. Without them the UPF can duplicate a
 subscriber's traffic but cannot learn whose warrant the copies serve, and content
 that cannot be attributed to a warrant is discarded by any mediation function that
-receives it. The UPF refuses to start if either is missing, rather than running in
-that state.
+receives it. If either is missing the UPF does not start the content shipper, so
+nothing is intercepted, and it keeps forwarding.
 
 `tf_id` names the *only* element permitted to task it. The identity is checked
 against the certificate the peer presents, so a certificate the LI CA issued to
@@ -985,25 +985,51 @@ The UPF also requires the **content-egress datapath** to be active:
   tee drops a tasked subscriber's traffic outright, because the PFCP agent marks it
   with a forwarding action that such a pipeline has no gate for.
 - Set the BESS container's `LI_X3_SOCKET_PATH` environment variable to the **same
-  path** as `li.x3_sockaddr` (both default to `/tmp/li_x3`).
+  path** as `li.x3_sockaddr`. The pipeline defaults it to `/tmp/li_x3`. `x3_sockaddr`
+  has no default: without it the content shipper does not start, so nothing is
+  intercepted, while the UPF keeps forwarding.
 - The BESS and pfcpiface containers must **share** that socket path (e.g. an
   `emptyDir` volume mounted at its directory in both containers), so the datapath
-  can tee copies to the socket the pfcpiface agent reads.
+  can tee copies to the socket the pfcpiface agent reads. Use a filesystem path: a
+  path beginning with `@` is an abstract socket, which has no file mode and is open to
+  every process in the network namespace.
+- The socket is the only access control on intercepted content inside the pod. bessd
+  creates it with mode `0755`, so only root (or `CAP_DAC_OVERRIDE`) can connect, and
+  neither end authenticates the other. Keep the directory to the BESS and pfcpiface
+  containers. bessd serves one reader at a time: whoever connects first receives every
+  copy, and on a UPF with no `li` block nobody has claimed it.
+- Two optional BESS environment variables size the egress. `LI_EGRESS_QUEUE_PACKETS`
+  is the depth of the queue in front of the socket, a power of two from 4 to 16384.
+  The default is 16384, which is also BESS's maximum for a `Queue`, so it can be
+  lowered but not raised. `LI_X3_SNDBUF` is bessd's send buffer on the connected
+  socket, from 0 to 1073741823 bytes, and is what holds copies while the agent is not
+  reading. 0 or unset keeps the kernel default (`net.core.wmem_default`), and without
+  `CAP_NET_ADMIN` `net.core.wmem_max` caps the value. A value outside either range is
+  replaced by the default, so it cannot stop the pipeline loading. The replacement is
+  silent, and bessd logs the send buffer the socket was given only when it runs with
+  `-v=1`: a line naming either setting would tell anyone reading bessd's log that the
+  UPF is LI-provisioned.
 
-> **Upgrade the BESS pipeline before, or with, the PFCP agent — never after.**
-> This applies to **every** UPF, including ones with no `li` block at all, and it
-> is the one ordering constraint LI adds to an existing deployment.
+> **Deploy the BESS pipeline and the PFCP agent from the same release, and restart
+> them together.** This applies to **every** UPF, including ones with no `li` block
+> at all, and it is the one upgrade constraint LI adds to an existing deployment.
 >
 > The agent writes an extra `fwd_action` value on every FAR it installs, which the
 > pipeline's `farLookup::ExactMatch` must declare. BESS rejects a rule whose value
-> count does not match the table, so an agent from an LI-capable image running
-> against a pipeline from an older one fails **every** FAR insertion — no
-> forwarding rules at all, for any subscriber, tasked or not. The two ship as
-> separate images (`upf-pfcpiface` and `upf-bess`), so nothing prevents them being
-> rolled independently. Pin both to the same release, or roll `upf-bess` first.
+> count does not match the table, in both directions: an LI-capable agent against an
+> older pipeline, and an older agent against an LI-capable pipeline, each fail
+> **every** FAR insertion — no forwarding rules at all, for any subscriber, tasked
+> or not. The two ship as separate images (`upf-pfcpiface` and `upf-bess`), so
+> nothing prevents them being rolled independently. Deploy both from the same
+> release and restart them together; neither order of a rolling upgrade is safe.
 >
-> The failure is loud (no user-plane forwarding) rather than silent, but it is a
-> full data-plane outage and it looks nothing like a lawful-interception problem.
+> What the SMF sees depends on the agent. An agent that checks the answer to a FAR
+> insertion (upf v2.6.3 on) rejects the session. An older one accepts it with no
+> FARs, so the session forwards nothing and the only trace is the agent log line
+> `farLookup method failed with resp: ... rule has incorrect number of values`.
+> Nothing detects the mismatch at start-up: the pod is ready and the PFCP
+> association and heartbeats succeed. It is a full data-plane outage that looks
+> nothing like a lawful-interception problem.
 
 ### Deploying with Helm or OnRamp
 
