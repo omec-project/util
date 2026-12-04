@@ -17,6 +17,9 @@
 // hold what it read, so rotating the certificate or the trust anchor takes effect only
 // when the network function restarts. A certificate that expires in service makes every
 // X1, X2 and X3 handshake fail, and the failure is visible only at the peer.
+//
+// The configurations require TLS 1.3 unless the deployment lowers the floor to TLS 1.2
+// with WithMinVersion. See DefaultMinVersion for why.
 package mtls
 
 import (
@@ -26,14 +29,89 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
-// Material holds the loaded LI PKI credentials for one network element.
+// DefaultMinVersion is the lowest TLS version the X1, X2 and X3 configurations accept
+// unless WithMinVersion says otherwise.
+//
+// TS 103 221-1 clause 8.2.2 and TS 103 221-2 clause 6.2.2 require "at least version 1.2"
+// and add that new implementations should support TLS 1.3, so either floor conforms.
+// TLS 1.3 is the default because it is the only version in which Go negotiates its
+// hybrid post-quantum key exchanges (X25519MLKEM768 and, depending on the Go version the
+// network function is built with, the others in crypto/tls's default preferences). With a
+// TLS 1.2 floor, a peer that offers nothing newer gets a classical key exchange, which
+// leaves intercept product recorded off the wire open to later decryption by a quantum
+// computer. With a TLS 1.3 floor, the same peer fails the handshake instead, so a mediation
+// function or ADMF that only speaks TLS 1.2 needs WithMinVersion(tls.VersionTLS12) to
+// interwork. The floor does not require the hybrid: a TLS 1.3 peer that does not offer one
+// negotiates a classical key exchange.
+//
+// Lowering the floor does not let an attacker downgrade two peers that both speak TLS 1.3:
+// TLS 1.3's downgrade protection (RFC 8446 section 4.1.3) refuses that. It only admits peers
+// that cannot do better.
+const DefaultMinVersion uint16 = tls.VersionTLS13
+
+// Material holds the loaded LI PKI credentials for one network element, and the lowest
+// TLS version the configurations built from them accept.
 type Material struct {
-	cert   tls.Certificate
-	caPool *x509.CertPool
+	cert       tls.Certificate
+	caPool     *x509.CertPool
+	minVersion uint16
 }
+
+// Option adjusts what Load builds.
+type Option func(*Material) error
+
+// WithMinVersion sets the lowest TLS version the X1, X2 and X3 configurations accept:
+// tls.VersionTLS12 or tls.VersionTLS13. Anything else makes Load fail, since the
+// specifications allow nothing below TLS 1.2 and there is nothing above TLS 1.3. Zero
+// means DefaultMinVersion, so a configuration value left unset and parsed with
+// ParseVersion can be passed as it is.
+func WithMinVersion(v uint16) Option {
+	return func(m *Material) error {
+		switch v {
+		case 0:
+			m.minVersion = DefaultMinVersion
+		case tls.VersionTLS12, tls.VersionTLS13:
+			m.minVersion = v
+		default:
+			return fmt.Errorf("mtls: minimum TLS version %#04x is not TLS 1.2 or TLS 1.3", v)
+		}
+
+		return nil
+	}
+}
+
+// ParseVersion reads a TLS version as a configuration file spells it: "1.2" or "1.3",
+// with or without a "TLS" or "TLSv" prefix ("TLS1.3", "TLSv1.2", "tls 1.3"). An empty
+// string returns 0, which WithMinVersion reads as DefaultMinVersion. Anything else is an
+// error, so a network function can refuse a typo in its configuration at start rather than
+// silently leave the default in force.
+func ParseVersion(s string) (uint16, error) {
+	if strings.TrimSpace(s) == "" {
+		return 0, nil
+	}
+
+	v := strings.ToLower(strings.TrimSpace(s))
+	if rest, ok := strings.CutPrefix(v, "tls"); ok {
+		v = strings.TrimSpace(rest)
+		v = strings.TrimSpace(strings.TrimPrefix(v, "v"))
+	}
+
+	switch v {
+	case "1.2":
+		return tls.VersionTLS12, nil
+	case "1.3":
+		return tls.VersionTLS13, nil
+	}
+
+	return 0, fmt.Errorf("mtls: TLS version %q is not 1.2 or 1.3", s)
+}
+
+// MinVersion returns the lowest TLS version the configurations built from m accept.
+func (m *Material) MinVersion() uint16 { return m.minVersion }
 
 // Load reads this network element's LI certificate and key, and the LI CA
 // trust anchor, from the given file paths (X0-pre-provisioned). All three are
@@ -61,7 +139,16 @@ type Material struct {
 // The key file's permissions are not checked. A Kubernetes Secret volume mounts its
 // files 0644 unless the deployment sets defaultMode, so a check would refuse an
 // ordinary deployment; access to the key is the volume's to restrict.
-func Load(certPath, keyPath, caCertPath string) (*Material, error) {
+//
+// The configurations require DefaultMinVersion, TLS 1.3, unless an option says otherwise.
+func Load(certPath, keyPath, caCertPath string, opts ...Option) (*Material, error) {
+	m := &Material{minVersion: DefaultMinVersion}
+	for _, opt := range opts {
+		if err := opt(m); err != nil {
+			return nil, err
+		}
+	}
+
 	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
 	if err != nil {
 		return nil, fmt.Errorf("mtls: load LI certificate/key: %w", err)
@@ -84,7 +171,9 @@ func Load(certPath, keyPath, caCertPath string) (*Material, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mtls: LI CA file %q: %w", caCertPath, err)
 	}
-	return &Material{cert: cert, caPool: pool}, nil
+	m.cert, m.caPool = cert, pool
+
+	return m, nil
 }
 
 // withinValidity reports, as an error completing "certificate X …", why c is not valid
@@ -173,14 +262,16 @@ func caPool(bundle []byte, now time.Time) (*x509.CertPool, error) {
 // LI certificate and requires and verifies a client (ADMF) certificate issued
 // by the LI CA. A peer without a valid LI certificate is rejected at handshake.
 //
-// TLS 1.2 is the floor; the cipher suites are Go's defaults, which exclude the
-// suites Go considers insecure, so none are configured here.
+// The floor is the Material's minimum version, TLS 1.3 unless Load was told otherwise;
+// the cipher suites and key exchanges are Go's defaults, which exclude the suites Go
+// considers insecure and put the hybrid post-quantum key exchanges first, so none are
+// configured here.
 func (m *Material) ServerTLS() *tls.Config {
 	return &tls.Config{
 		Certificates: []tls.Certificate{m.cert},
 		ClientCAs:    m.caPool,
 		ClientAuth:   tls.RequireAndVerifyClientCert,
-		MinVersion:   tls.VersionTLS12,
+		MinVersion:   m.minVersion,
 	}
 }
 
@@ -191,6 +282,6 @@ func (m *Material) ClientTLS() *tls.Config {
 	return &tls.Config{
 		Certificates: []tls.Certificate{m.cert},
 		RootCAs:      m.caPool,
-		MinVersion:   tls.VersionTLS12,
+		MinVersion:   m.minVersion,
 	}
 }
