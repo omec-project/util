@@ -108,6 +108,10 @@ Three network functions act as POIs:
   the switch false.
 - **Security:** X1/X2/X3 all use mutual TLS with credentials from a dedicated LI
   PKI, kept separate from the SBI certificates. Verification is never skipped.
+  TLS 1.3 is required by default, which is the only version in which Go
+  negotiates its hybrid post-quantum key exchange; a TLS 1.3 peer that does not
+  offer one still gets a classical key exchange. A peer that only speaks TLS 1.2
+  needs the floor lowered with `tlsMinVersion` — see *[TLS version](#tls-version)*.
 
 ### Package layout
 
@@ -919,6 +923,8 @@ configuration:
     cert: "/etc/li/certs/tls.crt"         # X0-pre-provisioned LI certificate
     key: "/etc/li/certs/tls.key"          #   its private key
     caCert: "/etc/li/certs/ca.crt"        #   the LI CA trust anchor
+    # tlsMinVersion: "1.3"                # lowest TLS version on X1/X2/X3: "1.3" (default) or "1.2",
+                                          # for an ADMF or MDF that only speaks TLS 1.2
     # --- SMF only: content of communication ---
     # The SMF is the CC triggering function. It tasks the interception point in
     # each UPF over that UPF's X1 endpoint, passing the warrant, the session's
@@ -955,6 +961,7 @@ Add a top-level `li` block in `upf.jsonc`:
     "cert": "/etc/li/certs/tls.crt",     // X0-pre-provisioned LI certificate
     "key": "/etc/li/certs/tls.key",      //   its private key
     "ca_cert": "/etc/li/certs/ca.crt",   //   the LI CA trust anchor
+    // "tls_min_version": "1.3",         // optional: "1.3" (default) or "1.2"
     "ne_id": "upf-1",                    // this NE's identifier
     "x1_listen": ":8443",                // the triggering interface the SMF tasks it over
     "tf_id": "smf-1",                    // the only element permitted to task it
@@ -1063,6 +1070,7 @@ are written by hand.
 | — | `tf_id` | Identifier of the element permitted to task this UPF | UPF: yes |
 | `neId` | `ne_id` | This network element's identifier | yes |
 | `cert` / `key` / `caCert` | `cert` / `key` / `ca_cert` | LI PKI credential file paths | yes |
+| `tlsMinVersion` | `tls_min_version` | Lowest TLS version accepted on X1, X2 and X3, in both roles: `"1.3"` or `"1.2"` (a `TLS`/`TLSv` prefix is accepted). Unset means `"1.3"`; any other value keeps interception from starting, as any invalid `li` setting does. Set `"1.2"` only for an ADMF or mediation function that cannot do TLS 1.3 — see *[TLS version](#tls-version)* | optional |
 | `admfUrl` | `admf_url` | ADMF X1 endpoint for NE-initiated fault reports | optional |
 | `admfId` | `admf_id` | Responsible ADMF identifier — on the AMF/SMF it also restricts who may task the NF (recommended). **Unset, any peer the LI CA certified may act as the ADMF**, including another network element's certificate, since the identity binding carries no role — see *[Restricting who can reach X1](#restricting-who-can-reach-x1)* | optional |
 | `keepaliveTimeout` | `keepalive_timeout` | TIME_P2 of the TS 103 221-1 clause 6.6.2 keepalive procedure: how long without an X1 request before fault 9050 is reported (Go duration; default `1h`). Set it longer than the ADMF's keepalive cadence, since the procedure ends in deactivating all tasks. The UPF also accepts the deprecated `trigger_keepalive`; setting both to different values is refused | optional |
@@ -1101,6 +1109,40 @@ and NE "implement time synchronization where possible", and TS 103 221-2 clause 
 that it "does not assume that clocks on different POIs are synchronized" and that timestamps
 "will not in general permit re-ordering". Run NTP or PTP on every node that hosts one of
 these functions.
+
+### TLS version
+
+Every LI connection the network functions build from their LI credentials — X1 in both
+directions, the SMF's triggering of each UPF, and X2/X3 delivery — requires **TLS 1.3**
+unless `tlsMinVersion` (UPF: `tls_min_version`) lowers the floor to `"1.2"`. A caller of
+these packages that passes its own `*tls.Config` keeps that configuration's `MinVersion`;
+an outbound X1 connection given none is always TLS 1.3.
+
+Both floors conform. TS 103 221-1 clause 8.2.2 and TS 103 221-2 clause 6.2.2 require "at
+least version 1.2" and say new implementations should support TLS 1.3. TLS 1.3 is the
+default because it is the only version in which Go negotiates its hybrid post-quantum key
+exchange (`X25519MLKEM768` first, and, depending on the Go version the network function
+is built with, the other ML-KEM hybrids in `crypto/tls`'s defaults). Over TLS 1.2 the key
+exchange is classical, so intercept product recorded off the wire today could be decrypted
+once a quantum computer can break elliptic-curve Diffie–Hellman. The floor does not require
+the hybrid: a TLS 1.3 peer that does not offer one, such as one built on OpenSSL before 3.5,
+negotiates a classical key exchange.
+
+What the floor changes is only what happens with a peer that **cannot** do TLS 1.3:
+
+| Floor | Peer speaks TLS 1.3 | Peer speaks only TLS 1.2 |
+|---|---|---|
+| `"1.3"` (default) | TLS 1.3, hybrid post-quantum key exchange if the peer offers one | handshake refused |
+| `"1.2"` | TLS 1.3, hybrid post-quantum key exchange if the peer offers one | TLS 1.2, classical key exchange, no warning |
+
+Lowering the floor does not let an on-path attacker push two TLS 1.3 peers down to
+TLS 1.2: TLS 1.3's downgrade protection (RFC 8446 section 4.1.3) refuses that. So set
+`"1.2"` only for an ADMF or mediation function known to lack TLS 1.3, and treat its
+connections as not quantum-resistant. A refused handshake against such a peer shows at
+the NF as an X2/X3 refusal (`mdfUnreachable`) or a failed X1 exchange, and typically at
+the peer as a `protocol_version` alert.
+
+The cipher suites and key exchanges are Go's defaults and are not configurable here.
 
 ### Certificate requirements
 
