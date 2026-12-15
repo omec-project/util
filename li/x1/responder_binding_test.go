@@ -92,17 +92,17 @@ func answeringPOI(t *testing.T, cert tls.Certificate, pool *x509.CertPool) (*htt
 }
 
 func between(s, open, closing string) string {
-	i := strings.Index(s, open)
-	if i < 0 {
+	_, after, ok := strings.Cut(s, open)
+	if !ok {
 		return ""
 	}
-	rest := s[i+len(open):]
-	j := strings.Index(rest, closing)
-	if j < 0 {
+	rest := after
+	before0, _, ok0 := strings.Cut(rest, closing)
+	if !ok0 {
 		return ""
 	}
 
-	return rest[:j]
+	return before0
 }
 
 // TestAnAnswerIsRefusedUnlessTheCertificateBindsTheAddressedElement: the requester binds

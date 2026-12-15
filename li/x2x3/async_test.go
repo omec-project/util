@@ -152,7 +152,7 @@ func TestAsyncSenderBatchesWhatIsAlreadyQueued(t *testing.T) {
 	a := NewAsyncSender(rec, 256, nil, nil)
 
 	const n = 50
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if err := a.Send(&PDU{Type: PDUTypeX3}); err != nil {
 			t.Fatalf("Send: %v", err)
 		}
@@ -274,14 +274,12 @@ func TestAsyncSenderSendRacingClose(t *testing.T) {
 
 		var wg sync.WaitGroup
 		for range 8 {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				for range 64 {
 					//nolint:errcheck // Send returns an error only for a nil PDU
 					_ = a.Send(&PDU{Type: PDUTypeX3, PayloadFormat: PayloadFormatIPv4, Direction: DirectionNotApplicable})
 				}
-			}()
+			})
 		}
 
 		//nolint:errcheck // the double has no connection to release

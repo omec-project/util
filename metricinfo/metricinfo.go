@@ -81,13 +81,13 @@ const (
 )
 
 type CoreSubscriberData struct {
-	Subscriber CoreSubscriber `json:"subscriber,omitempty"`
+	Subscriber CoreSubscriber `json:"subscriber"`
 	Operation  SubscriberOp   `json:"subsOp,omitempty"`
 }
 
 // Sent by NFs(Producers) and received by Metric Function
 type MetricEvent struct {
 	NfStatusData   CNfStatus          `json:"nfStatusData"`
-	SubscriberData CoreSubscriberData `json:"subscriberData,omitempty"`
+	SubscriberData CoreSubscriberData `json:"subscriberData"`
 	EventType      CoreEventType      `json:"eventType,omitempty"`
 }

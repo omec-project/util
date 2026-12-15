@@ -102,8 +102,7 @@ func TestEveryReferenceFieldIsCloned(t *testing.T) {
 	}
 
 	typ := reflect.TypeFor[types.InterceptTask]()
-	for i := range typ.NumField() {
-		f := typ.Field(i)
+	for f := range typ.Fields() {
 		switch f.Type.Kind() {
 		case reflect.Slice, reflect.Map, reflect.Pointer, reflect.Interface, reflect.Chan, reflect.Func:
 			if !cloned[f.Name] {

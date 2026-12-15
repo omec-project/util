@@ -55,74 +55,74 @@ var (
 	octetConstraints = map[reflect.Type]octetSize{
 		// The UEEndpointAddress CHOICE arms, which every record describing a session's
 		// endpoint carries.
-		reflect.TypeOf(IPv4Address(nil)): {4, 4},
-		reflect.TypeOf(IPv6Address(nil)): {16, 16},
-		reflect.TypeOf(MACAddress(nil)):  {6, 6},
-		reflect.TypeOf(UEPolicy(nil)):    {16, 65540},
+		reflect.TypeFor[IPv4Address](): {4, 4},
+		reflect.TypeFor[IPv6Address](): {16, 16},
+		reflect.TypeFor[MACAddress]():  {6, 6},
+		reflect.TypeFor[UEPolicy]():    {16, 65540},
 
 		// The SNSSAI and service-accept leaves the module declares inline, so this package
 		// names them. Both are single permitted lengths, and a single length is the case a
 		// check catches most often: a builder handed three octets of slice differentiator
 		// where it meant to send the SST has nothing else to trip over.
-		reflect.TypeOf(SliceDifferentiator(nil)): {3, 3},
-		reflect.TypeOf(ServiceType(nil)):         {1, 1},
+		reflect.TypeFor[SliceDifferentiator](): {3, 3},
+		reflect.TypeFor[ServiceType]():         {1, 1},
 
 		// The two ServiceMessageIdentity alternatives, which the module leaves unconstrained.
 		// The bound is table 6.2.2.2.13-1's instead — "Encoding per TS 24.501 clause 9.7",
 		// whose message type is one octet — and these two are the only entries here the module
 		// does not supply, which TestEveryConstraintBoundIsEnforced names as such.
-		reflect.TypeOf(ServiceRequestIdentity(nil)): {1, 1},
-		reflect.TypeOf(ServiceAcceptIdentity(nil)):  {1, 1},
+		reflect.TypeFor[ServiceRequestIdentity](): {1, 1},
+		reflect.TypeFor[ServiceAcceptIdentity]():  {1, 1},
 
 		// The tracking-area code of a TAI. homeNetworkPublicKeyID and schemeOutput are
 		// OCTET STRINGs the module leaves unconstrained, so they are deliberately absent.
-		reflect.TypeOf(TAC(nil)): {2, 3},
+		reflect.TypeFor[TAC](): {2, 3},
 
 		// NAS IEs copied from the UE's messages, each without its IEI and length octets. They
 		// arrive from the UE, so nothing has looked at their length before they reach a record.
-		reflect.TypeOf(FiveGMMCapability(nil)): {1, 13},
+		reflect.TypeFor[FiveGMMCapability](): {1, 13},
 		// Inline in AMFUEServiceAccept, `OCTET STRING (SIZE(2..32))` both.
-		reflect.TypeOf(UplinkDataStatus(nil)): {2, 32},
-		reflect.TypeOf(PDUSessionStatus(nil)): {2, 32},
+		reflect.TypeFor[UplinkDataStatus](): {2, 32},
+		reflect.TypeFor[PDUSessionStatus](): {2, 32},
 	}
 
 	intConstraints = map[reflect.Type]intRange{
-		reflect.TypeOf(PDUSessionID(0)): {0, 255},
-		reflect.TypeOf(FiveGMMCause(0)): {0, 255},
-		reflect.TypeOf(FiveGSMCause(0)): {0, 255},
-		reflect.TypeOf(AMFUENGAPID(0)):  {0, 1099511627775},
-		reflect.TypeOf(RANUENGAPID(0)):  {0, 4294967295},
+		reflect.TypeFor[PDUSessionID](): {0, 255},
+		reflect.TypeFor[FiveGMMCause](): {0, 255},
+		reflect.TypeFor[FiveGSMCause](): {0, 255},
+		reflect.TypeFor[AMFUENGAPID]():  {0, 1099511627775},
+		reflect.TypeFor[RANUENGAPID]():  {0, 4294967295},
 
-		reflect.TypeOf(SliceServiceType(0)): {0, 255},
-		reflect.TypeOf(TEID(0)):             {0, 4294967295},
+		reflect.TypeFor[SliceServiceType](): {0, 255},
+		reflect.TypeFor[TEID]():             {0, 4294967295},
 
 		// The cause value of a rejected S-NSSAI.
-		reflect.TypeOf(RejectedSliceCauseValue(0)): {0, 255},
+		reflect.TypeFor[RejectedSliceCauseValue](): {0, 255},
 
 		// The FiveGGUTI members. Each is a named type in the module with a range of its own,
 		// and each comes from this element's configuration and context — so nothing stands
 		// between a misconfigured PLMN or a truncated AMF identifier and a record.
-		reflect.TypeOf(AMFRegionID(0)): {0, 255},
-		reflect.TypeOf(AMFSetID(0)):    {0, 1023},
-		reflect.TypeOf(AMFPointer(0)):  {0, 63},
-		reflect.TypeOf(FiveGTMSI(0)):   {0, 4294967295},
+		reflect.TypeFor[AMFRegionID](): {0, 255},
+		reflect.TypeFor[AMFSetID]():    {0, 1023},
+		reflect.TypeFor[AMFPointer]():  {0, 63},
+		reflect.TypeFor[FiveGTMSI]():   {0, 4294967295},
 
 		// The SUCI members with a range. These arrive from a NAS message the UE sent, so
 		// nothing has looked at them before they reach a record — a malformed SUCI is a
 		// wrong target identity, which is the failure this table exists to make loud.
-		reflect.TypeOf(RoutingIndicator(0)):       {0, 9999},
-		reflect.TypeOf(ProtectionSchemeID(0)):     {0, 15},
-		reflect.TypeOf(SUPIType(0)):               {0, 7},
-		reflect.TypeOf(RoutingIndicatorLength(0)): {1, 4},
+		reflect.TypeFor[RoutingIndicator]():       {0, 9999},
+		reflect.TypeFor[ProtectionSchemeID]():     {0, 15},
+		reflect.TypeFor[SUPIType]():               {0, 7},
+		reflect.TypeFor[RoutingIndicatorLength](): {1, 4},
 	}
 
 	utf8Constraints = map[reflect.Type]utf8Size{
-		reflect.TypeOf(LCSCorrelationID("")): {1, 255},
+		reflect.TypeFor[LCSCorrelationID](): {1, 255},
 
 		// The network identifier of a stand-alone non-public network, carried by TAI and
 		// SMFServingNetwork. homeNetworkIdentifier is a UTF8String the module leaves
 		// unconstrained in size, so it is in utf8Strings and not here.
-		reflect.TypeOf(NID("")): {11, 11},
+		reflect.TypeFor[NID](): {11, 11},
 	}
 
 	// utf8Strings are every UTF8String leaf of an emitted record. Their content must be valid
@@ -134,18 +134,18 @@ var (
 	// nothing: a PDU session always has a data network, and a SUPI or GPSI with no characters
 	// identifies no subscriber.
 	utf8Strings = map[reflect.Type]bool{
-		reflect.TypeOf(NAI("")):                   true,
-		reflect.TypeOf(DNN("")):                   true,
-		reflect.TypeOf(LCSCorrelationID("")):      true,
-		reflect.TypeOf(HomeNetworkIdentifier("")): true,
-		reflect.TypeOf(NID("")):                   true,
+		reflect.TypeFor[NAI]():                   true,
+		reflect.TypeFor[DNN]():                   true,
+		reflect.TypeFor[LCSCorrelationID]():      true,
+		reflect.TypeFor[HomeNetworkIdentifier](): true,
+		reflect.TypeFor[NID]():                   true,
 	}
 
 	// bitStringConstraints are the fixed-size BIT STRING leaves, held as integers: a value must
 	// fit in the type's bits. The emitter writes exactly that many, so a wider value would lose
 	// its high bits on the wire and name another cell.
 	bitStringConstraints = map[reflect.Type]bitSize{
-		reflect.TypeOf(NRCellID(0)): nrCellIDBits,
+		reflect.TypeFor[NRCellID](): nrCellIDBits,
 	}
 
 	// numericConstraints are the NumericString leaves, whose restriction is a length *and* an
@@ -156,8 +156,8 @@ var (
 	// also admits a space, but an MCC or MNC is decimal digits throughout (TS 23.003), so only
 	// digits are accepted.
 	numericConstraints = map[reflect.Type]utf8Size{
-		reflect.TypeOf(MCC("")): {3, 3},
-		reflect.TypeOf(MNC("")): {2, 3},
+		reflect.TypeFor[MCC](): {3, 3},
+		reflect.TypeFor[MNC](): {2, 3},
 	}
 
 	// identityConstraints are the target-identity leaves: the SUPI, PEI and GPSI alternatives
@@ -177,10 +177,10 @@ var (
 	// empty alternative is omitted by the emitter (see present in emit.go), and the walk skips
 	// it the same way.
 	identityConstraints = map[reflect.Type]utf8Size{
-		reflect.TypeOf(IMSI("")):   {6, 15},
-		reflect.TypeOf(IMEI("")):   {14, 14},
-		reflect.TypeOf(IMEISV("")): {16, 16},
-		reflect.TypeOf(MSISDN("")): {1, 15},
+		reflect.TypeFor[IMSI]():   {6, 15},
+		reflect.TypeFor[IMEI]():   {14, 14},
+		reflect.TypeFor[IMEISV](): {16, 16},
+		reflect.TypeFor[MSISDN](): {1, 15},
 	}
 
 	// nonEmpty are the types the module lets a mandatory member hold empty, and for which an
@@ -194,13 +194,13 @@ var (
 		// records carrying it make it mandatory as the identifiers associated with the target
 		// UE — "including the target identifier" in tables 6.2.2.2.9.2-1 and 6.2.2.2.13-1.
 		// Empty, the record is attributable to nobody.
-		reflect.TypeOf(UserIdentifiers{}): "names no identity, and the payload tables make it the " +
+		reflect.TypeFor[UserIdentifiers](): "names no identity, and the payload tables make it the " +
 			"identifiers associated with the target UE",
 		// Every member of Location is OPTIONAL, so the empty SEQUENCE is schema-valid, and the
 		// two emitted records carrying it make it mandatory as the location the network
 		// determined — tables 6.2.2.2.4-1 and 6.2.2.2.7-1. Empty, it reports no location at
 		// all, which is not what either table describes.
-		reflect.TypeOf(Location{}): "reports no location, and the payload tables make it the " +
+		reflect.TypeFor[Location](): "reports no location, and the payload tables make it the " +
 			"location information the network holds for the target UE",
 		// Not the RAN transparent containers. They copy what the RAN sent, and TS 38.413 sets
 		// no minimum length on them, so an empty one is the RAN's value rather than one the
@@ -251,16 +251,16 @@ var (
 	// required entries from the module and holds this map, and mandatoryEnumFields below, to
 	// them.
 	mandatoryEnums = map[reflect.Type]bool{
-		reflect.TypeOf(HandoverType(0)): true,
+		reflect.TypeFor[HandoverType](): true,
 
 		// The HandoverCause arms. A cause is mandatory in both records that carry one, and the
 		// mapping that produces it cannot yield zero — so a zero here is the mapping having
 		// been bypassed, which is precisely the defect this guard exists to notice.
-		reflect.TypeOf(CauseRadioNetwork(0)): true,
-		reflect.TypeOf(CauseTransport(0)):    true,
-		reflect.TypeOf(CauseNas(0)):          true,
-		reflect.TypeOf(CauseProtocol(0)):     true,
-		reflect.TypeOf(CauseMisc(0)):         true,
+		reflect.TypeFor[CauseRadioNetwork](): true,
+		reflect.TypeFor[CauseTransport]():    true,
+		reflect.TypeFor[CauseNas]():          true,
+		reflect.TypeFor[CauseProtocol]():     true,
+		reflect.TypeFor[CauseMisc]():         true,
 
 		// The six that are mandatory in every record this package emits that carries them, so
 		// the type is exactly the right key: a record added later that reuses one inherits the
@@ -269,25 +269,25 @@ var (
 		//
 		// AMFDirection ::= ENUMERATED { networkInitiated(1), uEInitiated(2) } —
 		// AMFDeregistration/deregistrationDirection.
-		reflect.TypeOf(AMFDirection(0)): true,
+		reflect.TypeFor[AMFDirection](): true,
 		// AMFRegistrationResult, lowest threeGPPAccess(1) — AMFRegistration and
 		// AMFStartOfInterceptionWithRegisteredUE, mandatory in both. The module also gives it
 		// to AMFUEConfigurationUpdate as OPTIONAL, which this package does not emit; modelling
 		// that record moves this entry to mandatoryEnumFields, and the sweep says so.
-		reflect.TypeOf(AMFRegistrationResult(0)): true,
+		reflect.TypeFor[AMFRegistrationResult](): true,
 		// AMFFailedProcedureType, lowest registration(1) —
 		// AMFUnsuccessfulProcedure/failedProcedureType.
-		reflect.TypeOf(AMFFailedProcedureType(0)): true,
+		reflect.TypeFor[AMFFailedProcedureType](): true,
 		// SMFFailedProcedureType, lowest pDUSessionEstablishment(1) —
 		// SMFUnsuccessfulProcedure/failedProcedureType.
-		reflect.TypeOf(SMFFailedProcedureType(0)): true,
+		reflect.TypeFor[SMFFailedProcedureType](): true,
 		// PDUSessionType, lowest iPv4(1) — SMFPDUSessionEstablishment and
 		// SMFStartOfInterceptionWithEstablishedPDUSession. An SMF builds it by casting the NAS
 		// value, which TS 24.501 numbers identically; the SMF asserts that correspondence where
 		// it builds the record.
-		reflect.TypeOf(PDUSessionType(0)): true,
+		reflect.TypeFor[PDUSessionType](): true,
 		// Initiator, lowest uE(1) — SMFUnsuccessfulProcedure/initiator.
-		reflect.TypeOf(Initiator(0)): true,
+		reflect.TypeFor[Initiator](): true,
 	}
 
 	// mandatoryEnumFields are the enumerated fields for which zero is wrong that mandatoryEnums
@@ -355,22 +355,22 @@ var (
 	// Unchecked, the record goes out structurally well-formed, a conformant mediation function
 	// discards what it cannot validate, and the element believes it delivered.
 	enumConstraints = map[reflect.Type]intRange{
-		reflect.TypeOf(AMFRegistrationType(0)):    {1, 7},
-		reflect.TypeOf(AMFRegistrationResult(0)):  {1, 3},
-		reflect.TypeOf(AMFDirection(0)):           {1, 2},
-		reflect.TypeOf(AccessType(0)):             {1, 3},
-		reflect.TypeOf(PDUSessionType(0)):         {1, 5},
-		reflect.TypeOf(FiveGSMRequestType(0)):     {1, 7},
-		reflect.TypeOf(AMFFailedProcedureType(0)): {1, 3},
-		reflect.TypeOf(SMFFailedProcedureType(0)): {1, 3},
-		reflect.TypeOf(Initiator(0)):              {1, 3},
-		reflect.TypeOf(HandoverType(0)):           {1, 4},
+		reflect.TypeFor[AMFRegistrationType]():    {1, 7},
+		reflect.TypeFor[AMFRegistrationResult]():  {1, 3},
+		reflect.TypeFor[AMFDirection]():           {1, 2},
+		reflect.TypeFor[AccessType]():             {1, 3},
+		reflect.TypeFor[PDUSessionType]():         {1, 5},
+		reflect.TypeFor[FiveGSMRequestType]():     {1, 7},
+		reflect.TypeFor[AMFFailedProcedureType](): {1, 3},
+		reflect.TypeFor[SMFFailedProcedureType](): {1, 3},
+		reflect.TypeFor[Initiator]():              {1, 3},
+		reflect.TypeFor[HandoverType]():           {1, 4},
 		// RATType, nR(1) .. nREREDCAP(33). iri.go names only the arms a 5G core reports.
-		reflect.TypeOf(RATType(0)): {1, 33},
+		reflect.TypeFor[RATType](): {1, 33},
 		// The two bits of a DEREGISTRATION REQUEST's de-registration type, optional in
 		// AMFDeregistration.
-		reflect.TypeOf(SwitchOffIndicator(0)):     {1, 2},
-		reflect.TypeOf(ReRegRequiredIndicator(0)): {1, 2},
+		reflect.TypeFor[SwitchOffIndicator]():     {1, 2},
+		reflect.TypeFor[ReRegRequiredIndicator](): {1, 2},
 
 		// The five HandoverCause arms.
 		//
@@ -380,11 +380,11 @@ var (
 		// causevalues.go, which names the values it maps to.
 		//
 		// `CauseRadioNetwork` runs 1..52 with 28 absent; enumHoles refuses the 28.
-		reflect.TypeOf(CauseRadioNetwork(0)): {1, 52},
-		reflect.TypeOf(CauseTransport(0)):    {1, 2},
-		reflect.TypeOf(CauseNas(0)):          {1, 4},
-		reflect.TypeOf(CauseProtocol(0)):     {1, 7},
-		reflect.TypeOf(CauseMisc(0)):         {1, 6},
+		reflect.TypeFor[CauseRadioNetwork](): {1, 52},
+		reflect.TypeFor[CauseTransport]():    {1, 2},
+		reflect.TypeFor[CauseNas]():          {1, 4},
+		reflect.TypeFor[CauseProtocol]():     {1, 7},
+		reflect.TypeFor[CauseMisc]():         {1, 6},
 	}
 
 	// enumHoles are the values inside an enumConstraints range that the module's ENUMERATED
@@ -394,7 +394,7 @@ var (
 	enumHoles = map[reflect.Type]map[int64]bool{
 		// CauseRadioNetwork defines no 28: the position NGAP's unknown-qos-flow-id would take,
 		// which TS 33.128 does not list.
-		reflect.TypeOf(CauseRadioNetwork(0)): {28: true},
+		reflect.TypeFor[CauseRadioNetwork](): {28: true},
 	}
 
 	// choices are the CHOICEs by the `choice:` name their members carry: the name the module
@@ -405,43 +405,43 @@ var (
 	// themselves. TestASN1EmittedTagsMatchDeclarations encodes every alternative, so one
 	// missing here fails there.
 	choices = map[string]choice{
-		"supi": {"SUPI", []reflect.Type{reflect.TypeOf(IMSI("")), reflect.TypeOf(NAI(""))}},
-		"pei":  {"PEI", []reflect.Type{reflect.TypeOf(IMEI("")), reflect.TypeOf(IMEISV(""))}},
-		"gpsi": {"GPSI", []reflect.Type{reflect.TypeOf(MSISDN("")), reflect.TypeOf(NAI(""))}},
+		"supi": {"SUPI", []reflect.Type{reflect.TypeFor[IMSI](), reflect.TypeFor[NAI]()}},
+		"pei":  {"PEI", []reflect.Type{reflect.TypeFor[IMEI](), reflect.TypeFor[IMEISV]()}},
+		"gpsi": {"GPSI", []reflect.Type{reflect.TypeFor[MSISDN](), reflect.TypeFor[NAI]()}},
 		"ueEndpointAddress": {"UEEndpointAddress", []reflect.Type{
-			reflect.TypeOf(IPv4Address(nil)), reflect.TypeOf(IPv6Address(nil)), reflect.TypeOf(MACAddress(nil)),
+			reflect.TypeFor[IPv4Address](), reflect.TypeFor[IPv6Address](), reflect.TypeFor[MACAddress](),
 		}},
 		"amfFailureCause": {"AMFFailureCause", []reflect.Type{
-			reflect.TypeOf(FiveGMMCause(0)), reflect.TypeOf(FiveGSMCause(0)),
+			reflect.TypeFor[FiveGMMCause](), reflect.TypeFor[FiveGSMCause](),
 		}},
 		"fiveGSSubscriberID": {"FiveGSSubscriberID", []reflect.Type{
-			reflect.TypeOf(SubscriberSUPI{}), reflect.TypeOf(SubscriberPEI{}), reflect.TypeOf(SubscriberGPSI{}),
+			reflect.TypeFor[SubscriberSUPI](), reflect.TypeFor[SubscriberPEI](), reflect.TypeFor[SubscriberGPSI](),
 		}},
 		"serviceMessageIdentity": {"ServiceMessageIdentity", []reflect.Type{
-			reflect.TypeOf(ServiceRequestIdentity(nil)), reflect.TypeOf(ServiceAcceptIdentity(nil)),
+			reflect.TypeFor[ServiceRequestIdentity](), reflect.TypeFor[ServiceAcceptIdentity](),
 		}},
 		"handoverCause": {"HandoverCause", []reflect.Type{
-			reflect.TypeOf(CauseRadioNetwork(0)), reflect.TypeOf(CauseTransport(0)), reflect.TypeOf(CauseNas(0)),
-			reflect.TypeOf(CauseProtocol(0)), reflect.TypeOf(CauseMisc(0)),
+			reflect.TypeFor[CauseRadioNetwork](), reflect.TypeFor[CauseTransport](), reflect.TypeFor[CauseNas](),
+			reflect.TypeFor[CauseProtocol](), reflect.TypeFor[CauseMisc](),
 		}},
 		"xiriEvent": {"XIRIEvent", []reflect.Type{
-			reflect.TypeOf(AMFRegistration{}),
-			reflect.TypeOf(AMFDeregistration{}),
-			reflect.TypeOf(AMFLocationUpdate{}),
-			reflect.TypeOf(AMFStartOfInterceptionWithRegisteredUE{}),
-			reflect.TypeOf(AMFUnsuccessfulProcedure{}),
-			reflect.TypeOf(SMFPDUSessionEstablishment{}),
-			reflect.TypeOf(SMFPDUSessionModification{}),
-			reflect.TypeOf(SMFPDUSessionRelease{}),
-			reflect.TypeOf(SMFStartOfInterceptionWithEstablishedPDUSession{}),
-			reflect.TypeOf(SMFUnsuccessfulProcedure{}),
-			reflect.TypeOf(AMFIdentifierAssociation{}),
-			reflect.TypeOf(AMFPositioningInfoTransfer{}),
-			reflect.TypeOf(AMFRANHandoverCommand{}),
-			reflect.TypeOf(AMFRANHandoverRequest{}),
-			reflect.TypeOf(AMFUEPolicyTransfer{}),
-			reflect.TypeOf(AMFUEServiceAccept{}),
-			reflect.TypeOf(AMFIdentifierDeassociation{}),
+			reflect.TypeFor[AMFRegistration](),
+			reflect.TypeFor[AMFDeregistration](),
+			reflect.TypeFor[AMFLocationUpdate](),
+			reflect.TypeFor[AMFStartOfInterceptionWithRegisteredUE](),
+			reflect.TypeFor[AMFUnsuccessfulProcedure](),
+			reflect.TypeFor[SMFPDUSessionEstablishment](),
+			reflect.TypeFor[SMFPDUSessionModification](),
+			reflect.TypeFor[SMFPDUSessionRelease](),
+			reflect.TypeFor[SMFStartOfInterceptionWithEstablishedPDUSession](),
+			reflect.TypeFor[SMFUnsuccessfulProcedure](),
+			reflect.TypeFor[AMFIdentifierAssociation](),
+			reflect.TypeFor[AMFPositioningInfoTransfer](),
+			reflect.TypeFor[AMFRANHandoverCommand](),
+			reflect.TypeFor[AMFRANHandoverRequest](),
+			reflect.TypeFor[AMFUEPolicyTransfer](),
+			reflect.TypeFor[AMFUEServiceAccept](),
+			reflect.TypeFor[AMFIdentifierDeassociation](),
 		}},
 	}
 )
@@ -618,7 +618,7 @@ func walkConstrained(v reflect.Value, path string, zeroForbidden, mandatory bool
 // isOptional reports whether a record field is OPTIONAL, read from its asn1 struct tag —
 // the same tag the drift tests hold against the module.
 func isOptional(sf reflect.StructField) bool {
-	for _, opt := range strings.Split(sf.Tag.Get("asn1"), ",") {
+	for opt := range strings.SplitSeq(sf.Tag.Get("asn1"), ",") {
 		if opt == "optional" {
 			return true
 		}
@@ -630,7 +630,7 @@ func isOptional(sf reflect.StructField) bool {
 // choiceOf is the `choice:` name in a record field's asn1 struct tag, or empty for a field that
 // is not a CHOICE.
 func choiceOf(sf reflect.StructField) string {
-	for _, opt := range strings.Split(sf.Tag.Get("asn1"), ",") {
+	for opt := range strings.SplitSeq(sf.Tag.Get("asn1"), ",") {
 		if name, ok := strings.CutPrefix(opt, "choice:"); ok {
 			return name
 		}

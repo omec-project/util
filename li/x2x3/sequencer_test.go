@@ -99,16 +99,14 @@ func TestSequencerIsConcurrent(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range each {
 				n := s.Next(sampleXID, sampleCID)
 				mu.Lock()
 				seen[n]++
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

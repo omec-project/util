@@ -214,10 +214,9 @@ var knownConditionalDefects = map[string]map[string]string{
 func modelledTags(t *testing.T, typ reflect.Type) map[int]string {
 	t.Helper()
 	tags := map[int]string{}
-	for i := 0; i < typ.NumField(); i++ {
-		f := typ.Field(i)
+	for f := range typ.Fields() {
 		opts := f.Tag.Get("asn1")
-		for _, part := range strings.Split(opts, ",") {
+		for part := range strings.SplitSeq(opts, ",") {
 			if !strings.HasPrefix(part, "tag:") {
 				continue
 			}
@@ -331,7 +330,7 @@ func TestASN1DriftAuditDetectsAnOmission(t *testing.T) {
 		byName[f.name] = f.tag
 	}
 
-	modelled := modelledTags(t, reflect.TypeOf(SMFPDUSessionModification{}))
+	modelled := modelledTags(t, reflect.TypeFor[SMFPDUSessionModification]())
 
 	// gTPTunnelInfo is marked M in payload table 6.2.3-2 and OPTIONAL in the
 	// module, so no decoder catches its absence. This asserts it stays modelled: for
@@ -529,8 +528,8 @@ func TestASN1NestedTypeDrift(t *testing.T) {
 		if !records[typ] && !arms[typ] {
 			nested[typ] = true
 		}
-		for i := range typ.NumField() {
-			reach(typ.Field(i).Type)
+		for field := range typ.Fields() {
+			reach(field.Type)
 		}
 	}
 	for typ := range records {
@@ -570,8 +569,7 @@ func TestASN1NestedTypeDrift(t *testing.T) {
 			byTag[f.tag] = f
 		}
 		modelled := map[string]bool{}
-		for i := range typ.NumField() {
-			sf := typ.Field(i)
+		for sf := range typ.Fields() {
 			d := declaration(sf)
 			if !d.hasTag {
 				continue

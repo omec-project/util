@@ -5,6 +5,7 @@ package x1
 
 import (
 	"encoding/xml"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -149,8 +150,8 @@ func loadSchema(t *testing.T) map[string]schemaType {
 
 // localName strips a QName's prefix ("etsi103280:IPAddressPort" -> "IPAddressPort").
 func localName(qname string) string {
-	if i := strings.LastIndex(qname, ":"); i >= 0 {
-		return qname[i+1:]
+	if _, after, ok := strings.CutLast(qname, ":"); ok {
+		return after
 	}
 
 	return qname
@@ -195,8 +196,7 @@ func declaredBy(goType reflect.Type) *declNode {
 		return node
 	}
 
-	for i := range goType.NumField() {
-		field := goType.Field(i)
+	for field := range goType.Fields() {
 		tag := field.Tag.Get("xml")
 		if tag == "-" {
 			continue
@@ -226,9 +226,7 @@ func declaredBy(goType reflect.Type) *declNode {
 			// Only the last segment corresponds to the Go field's own type; the
 			// intermediates are wrapper elements with no struct behind them.
 			if depth == len(segments)-1 {
-				for k, v := range declaredBy(field.Type).children {
-					child.children[k] = v
-				}
+				maps.Copy(child.children, declaredBy(field.Type).children)
 				child.wildcard = child.wildcard || declaredBy(field.Type).wildcard
 			}
 			cur = child
@@ -343,23 +341,23 @@ var auditedRequestTypes = []struct {
 	xsdType string
 	goType  reflect.Type
 }{
-	{"X1RequestMessage", reflect.TypeOf(X1RequestMessage{})},
-	{"ActivateTaskRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"ModifyTaskRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"DeactivateTaskRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"DeactivateAllTasksRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"CreateDestinationRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"RemoveAllDestinationsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"GetTaskDetailsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"GetDestinationDetailsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"GetAllDetailsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"GetAllTaskDetailsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"GetAllDestinationDetailsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"GetAllGenericObjectDetailsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"ListAllDetailsRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"GetNEStatusRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"KeepaliveRequest", reflect.TypeOf(X1RequestMessage{})},
-	{"PingRequest", reflect.TypeOf(X1RequestMessage{})},
+	{"X1RequestMessage", reflect.TypeFor[X1RequestMessage]()},
+	{"ActivateTaskRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"ModifyTaskRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"DeactivateTaskRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"DeactivateAllTasksRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"CreateDestinationRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"RemoveAllDestinationsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"GetTaskDetailsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"GetDestinationDetailsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"GetAllDetailsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"GetAllTaskDetailsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"GetAllDestinationDetailsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"GetAllGenericObjectDetailsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"ListAllDetailsRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"GetNEStatusRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"KeepaliveRequest", reflect.TypeFor[X1RequestMessage]()},
+	{"PingRequest", reflect.TypeFor[X1RequestMessage]()},
 }
 
 // finding is one element the audit has something to say about.
@@ -465,7 +463,7 @@ func TestDriftAuditDistinguishesChoiceFromSequence(t *testing.T) {
 	// DeliveryAddress is an xs:choice with four arms; only ipAddressAndPort is modelled.
 	// None of the other three may be reported as a silent discard.
 	a := &auditor{types: types, used: map[string]map[string]bool{}, seen: map[string]bool{}, exempt: disregardedElements}
-	a.walk("DeliveryAddress", "DeliveryAddress", declaredBy(reflect.TypeOf(DeliveryAddress{})), 0)
+	a.walk("DeliveryAddress", "DeliveryAddress", declaredBy(reflect.TypeFor[DeliveryAddress]()), 0)
 	if len(a.silent) != 0 {
 		t.Errorf("unmodelled choice arms were reported as silent discards: %v", a.silent)
 	}
@@ -481,7 +479,7 @@ func TestDriftAuditDistinguishesChoiceFromSequence(t *testing.T) {
 		XID string `xml:"xId"`
 	}
 	b := &auditor{types: types, used: map[string]map[string]bool{}, seen: map[string]bool{}}
-	b.walk("TaskDetails", "TaskDetails", declaredBy(reflect.TypeOf(incompleteTaskDetails{})), 0)
+	b.walk("TaskDetails", "TaskDetails", declaredBy(reflect.TypeFor[incompleteTaskDetails]()), 0)
 	if len(b.silent) == 0 {
 		t.Error("a TaskDetails struct declaring only xId was reported as complete — " +
 			"the audit cannot detect the defect it exists for")
@@ -489,6 +487,21 @@ func TestDriftAuditDistinguishesChoiceFromSequence(t *testing.T) {
 	if !containsPath(b.silent, "TaskDetails/listOfDIDs") {
 		t.Errorf("the audit did not name the missing listOfDIDs: %v", paths(b.silent))
 	}
+}
+
+// mergedDisregards combines disposition lists, later entries winning per type+element.
+func mergedDisregards(lists ...map[string]map[string]string) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, m := range lists {
+		for xsdType, elements := range m {
+			if out[xsdType] == nil {
+				out[xsdType] = map[string]string{}
+			}
+			maps.Copy(out[xsdType], elements)
+		}
+	}
+
+	return out
 }
 
 // TestResponseParsingGaps runs the same audit over the types a *requester* parses a peer's
@@ -499,23 +512,6 @@ func TestDriftAuditDistinguishesChoiceFromSequence(t *testing.T) {
 // instruction, and closing each gap means deciding what the CC-TF should do with that field.
 // The list is kept here so that decision starts from it rather than from another reading of
 // the schema.
-// mergedDisregards combines disposition lists, later entries winning per type+element.
-func mergedDisregards(maps ...map[string]map[string]string) map[string]map[string]string {
-	out := map[string]map[string]string{}
-	for _, m := range maps {
-		for xsdType, elements := range m {
-			if out[xsdType] == nil {
-				out[xsdType] = map[string]string{}
-			}
-			for name, reason := range elements {
-				out[xsdType][name] = reason
-			}
-		}
-	}
-
-	return out
-}
-
 func TestResponseParsingGaps(t *testing.T) {
 	checkVendoredSchemas(t)
 	types := loadSchema(t)
@@ -532,10 +528,10 @@ func TestResponseParsingGaps(t *testing.T) {
 		xsdType string
 		goType  reflect.Type
 	}{
-		{"X1ResponseMessage", reflect.TypeOf(X1ResponseMessage{})},
-		{"GetTaskDetailsResponse", reflect.TypeOf(X1ResponseMessage{})},
-		{"GetAllDetailsResponse", reflect.TypeOf(X1ResponseMessage{})},
-		{"TaskResponseDetails", reflect.TypeOf(TaskResponseDetails{})},
+		{"X1ResponseMessage", reflect.TypeFor[X1ResponseMessage]()},
+		{"GetTaskDetailsResponse", reflect.TypeFor[X1ResponseMessage]()},
+		{"GetAllDetailsResponse", reflect.TypeFor[X1ResponseMessage]()},
+		{"TaskResponseDetails", reflect.TypeFor[TaskResponseDetails]()},
 	} {
 		a.walk(c.xsdType, c.xsdType, declaredBy(c.goType), 0)
 	}

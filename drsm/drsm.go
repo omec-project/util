@@ -44,10 +44,10 @@ type chunk struct {
 }
 
 type podData struct {
-	Timestamp     time.Time        `bson:"time,omitempty" json:"time,omitempty"`
+	Timestamp     time.Time        `bson:"time,omitempty" json:"time"`
 	PrevTimestamp time.Time        `bson:"-" json:"-"`
 	podChunks     map[int32]*chunk `bson:"-" json:"-"`
-	PodId         PodId            `bson:"podId,omitempty" json:"podId,omitempty"`
+	PodId         PodId            `bson:"podId,omitempty" json:"podId"`
 }
 
 type Drsm struct {

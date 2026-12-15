@@ -74,10 +74,10 @@ func TestEachEnvelopeFieldIsChecked(t *testing.T) {
 		{
 			"an answer to a request this element did not send", "x1TransactionId",
 			func(s string) string {
-				i := strings.Index(s, "<x1TransactionId>")
+				before, _, _ := strings.Cut(s, "<x1TransactionId>")
 				j := strings.Index(s, "</x1TransactionId>")
 
-				return s[:i] + "<x1TransactionId>99999999-9999-4999-8999-999999999999" + s[j:]
+				return before + "<x1TransactionId>99999999-9999-4999-8999-999999999999" + s[j:]
 			},
 		},
 		{

@@ -498,8 +498,7 @@ func TestTheWalkReachesNoTypeThatContainsItself(t *testing.T) {
 		case reflect.Interface:
 			t.Errorf("%s is declared %s outside a CHOICE, so the walk would follow whatever it holds", where, typ)
 		case reflect.Struct:
-			for i := range typ.NumField() {
-				sf := typ.Field(i)
+			for sf := range typ.Fields() {
 				if !sf.IsExported() {
 					continue
 				}
