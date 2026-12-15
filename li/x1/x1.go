@@ -785,8 +785,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// A body over the limit is refused whole rather than truncated: parsing a prefix
 		// would answer a request the peer did not send.
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			http.Error(w, "X1 request too large", http.StatusRequestEntityTooLarge)
 			return
 		}
@@ -3139,8 +3138,7 @@ func (e codedError) Error() string { return e.err.Error() }
 
 // errorCode returns the TS 103 221-1 code an error carries, or 0 when it carries none.
 func errorCode(err error) int {
-	var c codedError
-	if errors.As(err, &c) {
+	if c, ok := errors.AsType[codedError](err); ok {
 		return c.code
 	}
 
@@ -3247,8 +3245,8 @@ func deliveryProducts(dt string) ([]types.ProductType, error) {
 // localType strips any namespace prefix from an xsi:type value
 // ("ns1:ActivateTaskRequest" -> "ActivateTaskRequest").
 func localType(t string) string {
-	if i := strings.LastIndex(t, ":"); i >= 0 {
-		return t[i+1:]
+	if _, after, ok := strings.CutLast(t, ":"); ok {
+		return after
 	}
 	return t
 }

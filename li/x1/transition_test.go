@@ -58,21 +58,17 @@ func TestAnActivationRacingTheFailSafePurgeLeavesNoOrphan(t *testing.T) {
 
 	var wg sync.WaitGroup
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		srv.purgeIfLapsed(0)
-	}()
+	})
 
 	<-inWindow // the purge has read what it will tear down and has not cleared yet
 
 	peer := admfPeer(t) // built here: t.Fatal is not valid off the test goroutine
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		//nolint:errcheck // the acknowledgement is not what this asserts on
 		_, _ = srv.Process([]byte(activateXML), peer)
-	}()
+	})
 
 	// Long enough for the activation to land if nothing stops it. Under the transition
 	// lock it does not land here at all -- it waits, and runs after the purge. A slow
@@ -251,11 +247,9 @@ func TestAnAcknowledgedActivationIsNeverAnEmptyTask(t *testing.T) {
 
 	var wg sync.WaitGroup
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		srv.purgeIfLapsed(0)
-	}()
+	})
 
 	<-inWindow
 
@@ -265,9 +259,7 @@ func TestAnAcknowledgedActivationIsNeverAnEmptyTask(t *testing.T) {
 	)
 
 	peer := admfPeer(t) // built here: t.Fatal is not valid off the test goroutine
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		resp, err := srv.Process([]byte(activateXML), peer)
 		if err != nil || len(resp.Messages) == 0 {
 			return
@@ -275,7 +267,7 @@ func TestAnAcknowledgedActivationIsNeverAnEmptyTask(t *testing.T) {
 		ackMu.Lock()
 		acknowledged = resp.Messages[0].OK == ackOK
 		ackMu.Unlock()
-	}()
+	})
 
 	// As above: a slow machine can only make this pass when it should not.
 	time.Sleep(100 * time.Millisecond)
@@ -342,9 +334,7 @@ func TestACreateRacingAnActivationResolvesOneWayOrTheOther(t *testing.T) {
 	created := make(chan X1ResponseMessage, 1)
 
 	peer := admfPeer(t) // built here: t.Fatal is not valid off the test goroutine
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		// X2andX3, as the configured entry is: activateXML orders both, and a destination
 		// serving one would have the activation refused for that instead.
 		resp, err := srv.Process([]byte(createDestinationXML(testDIDInActivateXML, deliveryX2andX3,
@@ -355,18 +345,16 @@ func TestACreateRacingAnActivationResolvesOneWayOrTheOther(t *testing.T) {
 			return
 		}
 		created <- resp.Messages[0]
-	}()
+	})
 
 	<-inWindow // the guards are decided and nothing is stored yet
 
 	activated := make(chan struct{})
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		//nolint:errcheck // the acknowledgement is not what this asserts on
 		_, _ = srv.Process([]byte(activateXML), peer)
 		close(activated)
-	}()
+	})
 
 	// Long enough for the activation to land if nothing stops it. Under the transition
 	// lock it does not land here at all -- it waits, and runs after the create. A slow
@@ -446,11 +434,9 @@ func TestAnActivationInTheLapseWindowSurvives(t *testing.T) {
 
 	var wg sync.WaitGroup
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		srv.purgeIfLapsed(time.Minute)
-	}()
+	})
 
 	<-inWindow // the tick has concluded the ADMF is gone and has not acted yet
 

@@ -619,27 +619,27 @@ var nestedOptionals = []struct {
 	typ   reflect.Type
 	field string
 }{
-	{reflect.TypeOf(SUCI{}), "RoutingIndicatorLength"},
-	{reflect.TypeOf(SUCI{}), "SUPIType"},
-	{reflect.TypeOf(SUCI{}), "HomeNetworkIdentifier"},
-	{reflect.TypeOf(SNSSAI{}), "SliceDifferentiator"},
-	{reflect.TypeOf(SNSSAI{}), "MappedHPLMNSST"},
-	{reflect.TypeOf(SNSSAI{}), "MappedHPLMNSD"},
-	{reflect.TypeOf(FTEID{}), "IPv4Address"},
-	{reflect.TypeOf(FTEID{}), "IPv6Address"},
-	{reflect.TypeOf(UserIdentifiers{}), "FiveGS"},
-	{reflect.TypeOf(TAI{}), "NID"},
-	{reflect.TypeOf(SMFServingNetwork{}), "NID"},
-	{reflect.TypeOf(LocationInfo{}), "UserLocation"},
-	{reflect.TypeOf(LocationInfo{}), "CurrentLocation"},
-	{reflect.TypeOf(Location{}), "LocationInfo"},
-	{reflect.TypeOf(UserLocation{}), "NRLocation"},
-	{reflect.TypeOf(NCGI{}), "NID"},
-	{reflect.TypeOf(Slice{}), "AllowedNSSAI"},
-	{reflect.TypeOf(Slice{}), "ConfiguredNSSAI"},
-	{reflect.TypeOf(Slice{}), "RejectedNSSAI"},
-	{reflect.TypeOf(GTPTunnelInfo{}), "FiveGSGTPTunnels"},
-	{reflect.TypeOf(FiveGSGTPTunnels{}), "ULNGUUPTunnelInformation"},
+	{reflect.TypeFor[SUCI](), "RoutingIndicatorLength"},
+	{reflect.TypeFor[SUCI](), "SUPIType"},
+	{reflect.TypeFor[SUCI](), "HomeNetworkIdentifier"},
+	{reflect.TypeFor[SNSSAI](), "SliceDifferentiator"},
+	{reflect.TypeFor[SNSSAI](), "MappedHPLMNSST"},
+	{reflect.TypeFor[SNSSAI](), "MappedHPLMNSD"},
+	{reflect.TypeFor[FTEID](), "IPv4Address"},
+	{reflect.TypeFor[FTEID](), "IPv6Address"},
+	{reflect.TypeFor[UserIdentifiers](), "FiveGS"},
+	{reflect.TypeFor[TAI](), "NID"},
+	{reflect.TypeFor[SMFServingNetwork](), "NID"},
+	{reflect.TypeFor[LocationInfo](), "UserLocation"},
+	{reflect.TypeFor[LocationInfo](), "CurrentLocation"},
+	{reflect.TypeFor[Location](), "LocationInfo"},
+	{reflect.TypeFor[UserLocation](), "NRLocation"},
+	{reflect.TypeFor[NCGI](), "NID"},
+	{reflect.TypeFor[Slice](), "AllowedNSSAI"},
+	{reflect.TypeFor[Slice](), "ConfiguredNSSAI"},
+	{reflect.TypeFor[Slice](), "RejectedNSSAI"},
+	{reflect.TypeFor[GTPTunnelInfo](), "FiveGSGTPTunnels"},
+	{reflect.TypeFor[FiveGSGTPTunnels](), "ULNGUUPTunnelInformation"},
 }
 
 // TestPopulatedCheckReachesNestedOptionals proves the check above can fail below the top
@@ -653,17 +653,17 @@ func TestPopulatedCheckReachesNestedOptionals(t *testing.T) {
 		listed[n.typ.Name()+"."+n.field] = true
 	}
 	for _, typ := range []reflect.Type{
-		reflect.TypeOf(SUCI{}), reflect.TypeOf(SNSSAI{}), reflect.TypeOf(FTEID{}),
-		reflect.TypeOf(UserIdentifiers{}), reflect.TypeOf(TAI{}), reflect.TypeOf(SMFServingNetwork{}),
-		reflect.TypeOf(LocationInfo{}), reflect.TypeOf(Location{}), reflect.TypeOf(GTPTunnelInfo{}),
-		reflect.TypeOf(FiveGSGTPTunnels{}), reflect.TypeOf(FiveGGUTI{}), reflect.TypeOf(PLMNID{}),
-		reflect.TypeOf(AMFID{}), reflect.TypeOf(FiveGSSubscriberIDs{}),
-		reflect.TypeOf(PDUSessionResourceInformation{}), reflect.TypeOf(UserLocation{}),
-		reflect.TypeOf(NRLocation{}), reflect.TypeOf(NCGI{}), reflect.TypeOf(Slice{}),
-		reflect.TypeOf(RejectedSNSSAI{}),
+		reflect.TypeFor[SUCI](), reflect.TypeFor[SNSSAI](), reflect.TypeFor[FTEID](),
+		reflect.TypeFor[UserIdentifiers](), reflect.TypeFor[TAI](), reflect.TypeFor[SMFServingNetwork](),
+		reflect.TypeFor[LocationInfo](), reflect.TypeFor[Location](), reflect.TypeFor[GTPTunnelInfo](),
+		reflect.TypeFor[FiveGSGTPTunnels](), reflect.TypeFor[FiveGGUTI](), reflect.TypeFor[PLMNID](),
+		reflect.TypeFor[AMFID](), reflect.TypeFor[FiveGSSubscriberIDs](),
+		reflect.TypeFor[PDUSessionResourceInformation](), reflect.TypeFor[UserLocation](),
+		reflect.TypeFor[NRLocation](), reflect.TypeFor[NCGI](), reflect.TypeFor[Slice](),
+		reflect.TypeFor[RejectedSNSSAI](),
 	} {
-		for i := range typ.NumField() {
-			if f := typ.Field(i); isOptional(f) && !listed[typ.Name()+"."+f.Name] {
+		for f := range typ.Fields() {
+			if isOptional(f) && !listed[typ.Name()+"."+f.Name] {
 				t.Errorf("%s.%s is a nested OPTIONAL member missing from nestedOptionals", typ.Name(), f.Name)
 			}
 		}
@@ -718,8 +718,8 @@ func blankFirst(v reflect.Value, typ reflect.Type, field string) bool {
 			v.FieldByName(field).SetZero()
 			return true
 		}
-		for i := range v.NumField() {
-			if blankFirst(v.Field(i), typ, field) {
+		for _, field0 := range v.Fields() {
+			if blankFirst(field0, typ, field) {
 				return true
 			}
 		}
@@ -1042,8 +1042,7 @@ func TestGoldenMeasuresBothPathsOfEveryOptional(t *testing.T) {
 			return
 		}
 		visited[typ] = true
-		for i := range typ.NumField() {
-			f := typ.Field(i)
+		for f := range typ.Fields() {
 			if isOptional(f) {
 				all[typ.Name()+"."+f.Name] = true
 			}

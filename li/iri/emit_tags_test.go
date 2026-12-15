@@ -45,27 +45,27 @@ var choiceModules = map[string]string{
 // SUPI/PEI/GPSI CHOICEs, and the two ServiceMessageIdentity arms, which the module
 // types inline as OCTET STRING. Every other alternative is found by its type name.
 var alternativeNames = map[reflect.Type]string{
-	reflect.TypeOf(SubscriberSUPI{}):            "sUPI",
-	reflect.TypeOf(SubscriberPEI{}):             "pEI",
-	reflect.TypeOf(SubscriberGPSI{}):            "gPSI",
-	reflect.TypeOf(ServiceRequestIdentity(nil)): "serviceRequest",
-	reflect.TypeOf(ServiceAcceptIdentity(nil)):  "serviceAccept",
+	reflect.TypeFor[SubscriberSUPI]():         "sUPI",
+	reflect.TypeFor[SubscriberPEI]():          "pEI",
+	reflect.TypeFor[SubscriberGPSI]():         "gPSI",
+	reflect.TypeFor[ServiceRequestIdentity](): "serviceRequest",
+	reflect.TypeFor[ServiceAcceptIdentity]():  "serviceAccept",
 }
 
 // modelledAlternatives is every CHOICE alternative this package models, as the Go type
 // that carries it: 38 across the 9 CHOICEs. TestASN1EmittedTagsMatchDeclarations fails
 // unless each one is exercised.
 var modelledAlternatives = map[string][]reflect.Type{
-	"supi":                   {reflect.TypeOf(IMSI("")), reflect.TypeOf(NAI(""))},
-	"pei":                    {reflect.TypeOf(IMEI("")), reflect.TypeOf(IMEISV(""))},
-	"gpsi":                   {reflect.TypeOf(MSISDN("")), reflect.TypeOf(NAI(""))},
-	"ueEndpointAddress":      {reflect.TypeOf(IPv4Address(nil)), reflect.TypeOf(IPv6Address(nil)), reflect.TypeOf(MACAddress(nil))},
-	"amfFailureCause":        {reflect.TypeOf(FiveGMMCause(0)), reflect.TypeOf(FiveGSMCause(0))},
-	"fiveGSSubscriberID":     {reflect.TypeOf(SubscriberSUPI{}), reflect.TypeOf(SubscriberPEI{}), reflect.TypeOf(SubscriberGPSI{})},
-	"serviceMessageIdentity": {reflect.TypeOf(ServiceRequestIdentity(nil)), reflect.TypeOf(ServiceAcceptIdentity(nil))},
+	"supi":                   {reflect.TypeFor[IMSI](), reflect.TypeFor[NAI]()},
+	"pei":                    {reflect.TypeFor[IMEI](), reflect.TypeFor[IMEISV]()},
+	"gpsi":                   {reflect.TypeFor[MSISDN](), reflect.TypeFor[NAI]()},
+	"ueEndpointAddress":      {reflect.TypeFor[IPv4Address](), reflect.TypeFor[IPv6Address](), reflect.TypeFor[MACAddress]()},
+	"amfFailureCause":        {reflect.TypeFor[FiveGMMCause](), reflect.TypeFor[FiveGSMCause]()},
+	"fiveGSSubscriberID":     {reflect.TypeFor[SubscriberSUPI](), reflect.TypeFor[SubscriberPEI](), reflect.TypeFor[SubscriberGPSI]()},
+	"serviceMessageIdentity": {reflect.TypeFor[ServiceRequestIdentity](), reflect.TypeFor[ServiceAcceptIdentity]()},
 	"handoverCause": {
-		reflect.TypeOf(CauseRadioNetwork(0)), reflect.TypeOf(CauseTransport(0)), reflect.TypeOf(CauseNas(0)),
-		reflect.TypeOf(CauseProtocol(0)), reflect.TypeOf(CauseMisc(0)),
+		reflect.TypeFor[CauseRadioNetwork](), reflect.TypeFor[CauseTransport](), reflect.TypeFor[CauseNas](),
+		reflect.TypeFor[CauseProtocol](), reflect.TypeFor[CauseMisc](),
 	},
 	"xiriEvent": func() []reflect.Type {
 		var out []reflect.Type
@@ -91,7 +91,7 @@ type declared struct {
 
 func declaration(f reflect.StructField) declared {
 	var d declared
-	for _, opt := range strings.Split(f.Tag.Get("asn1"), ",") {
+	for opt := range strings.SplitSeq(f.Tag.Get("asn1"), ",") {
 		switch {
 		case strings.HasPrefix(opt, "tag:"):
 			n, err := strconv.Atoi(strings.TrimPrefix(opt, "tag:"))

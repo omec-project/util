@@ -180,8 +180,7 @@ func (e *DeliveryError) Unwrap() error { return e.Err }
 // lower bound, and the gap in the sequence numbers the mediation function sees is the exact
 // figure.
 func LostUnits(err error) int {
-	var de *DeliveryError
-	if errors.As(err, &de) {
+	if de, ok := errors.AsType[*DeliveryError](err); ok {
 		return de.Lost
 	}
 
@@ -199,8 +198,7 @@ func lostUnits(n int, err error) error {
 
 // moreLost adds n to the units err already accounts for.
 func moreLost(err error, n int) error {
-	var de *DeliveryError
-	if errors.As(err, &de) {
+	if de, ok := errors.AsType[*DeliveryError](err); ok {
 		return &DeliveryError{Lost: de.Lost + n, Err: de.Err}
 	}
 

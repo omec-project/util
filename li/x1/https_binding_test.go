@@ -104,8 +104,7 @@ func assertRefusedUnsent(t *testing.T, err error, hits *atomic.Int64) {
 	if !errors.As(err, &unattributed) || unattributed.Field != "peer certificate" {
 		t.Errorf("error = %v, want the peer certificate refused", err)
 	}
-	var unsent *NotSentError
-	if !errors.As(err, &unsent) {
+	if _, ok := errors.AsType[*NotSentError](err); !ok {
 		t.Errorf("error = %v, want it marked as never sent", err)
 	}
 }

@@ -32,7 +32,7 @@ func causeGroupsFromModule(t *testing.T) map[string]map[string]int64 {
 func goIdentifier(group, asn1Name string) string {
 	var b strings.Builder
 	b.WriteString(group)
-	for _, part := range strings.Split(asn1Name, "-") {
+	for part := range strings.SplitSeq(asn1Name, "-") {
 		if part == "" {
 			continue
 		}

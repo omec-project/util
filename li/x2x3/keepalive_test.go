@@ -204,11 +204,9 @@ func TestKeepaliveCounterIsConcurrencySafe(t *testing.T) {
 
 	seen := make([]uint32, n)
 	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			seen[i] = c.take()
-		}()
+		})
 	}
 	wg.Wait()
 

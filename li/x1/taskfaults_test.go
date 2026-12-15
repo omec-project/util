@@ -345,7 +345,7 @@ func TestEveryRendererThatReportsTaskFaultsIsListed(t *testing.T) {
 	faults := map[types.XID][]X1Error{testXID: {{ErrorCode: 9020, ErrorDescription: marker}}}
 
 	seen := 0
-	for _, line := range strings.Split(body[start:start+end], "\n") {
+	for line := range strings.SplitSeq(body[start:start+end], "\n") {
 		label, ok := strings.CutPrefix(strings.TrimSpace(line), "case \"")
 		if !ok {
 			continue

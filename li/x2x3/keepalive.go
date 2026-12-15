@@ -648,8 +648,7 @@ func refusedAtTLS(err error) bool {
 		return true
 	}
 
-	var header tls.RecordHeaderError
-	if errors.As(err, &header) {
+	if _, ok := errors.AsType[tls.RecordHeaderError](err); ok {
 		return true
 	}
 

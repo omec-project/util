@@ -1281,8 +1281,7 @@ func mayHaveArrived(err error) bool {
 		return true
 	}
 
-	var refused *RequestError
-	if errors.As(err, &refused) {
+	if _, ok := errors.AsType[*RequestError](err); ok {
 		return false
 	}
 	var unparsed *ResponseError
