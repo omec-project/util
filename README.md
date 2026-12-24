@@ -44,4 +44,8 @@ See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## License
 
-Apache-2.0. See [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
+Unless a file says otherwise, this project is licensed under the
+[Apache License, version 2.0](LICENSE). The only exceptions are the ETSI and 3GPP schema
+files used as test data in `li/`, which keep their publishers' terms. Each file, or the
+`.license` file next to it, states its license, and the full texts are in
+[`LICENSES/`](LICENSES).
